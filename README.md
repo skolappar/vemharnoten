@@ -18,9 +18,13 @@ Live: https://vemharnoten.shipholm.dev/
 
 ## Så fungerar det
 
-- Nöten är alltid kvar: pekar barnet fel lyfts båda stockarna, Kotten säger »Här var den inte« och
+- Nöten är alltid kvar: pekar barnet fel tippas båda stockarna upp, Kotten säger »Här var den inte« och
   rundan görs om med **ett byte färre**. Ingen timer, inga poäng att förlora, ingen game over.
-- Efter en stund i gissa-läget glöder rätt stock en gång och Kotten pekar — så det alltid går att
+- Stockarna står på marken: de tippar upp på en kant för att visa nöten, och när de byter plats glider
+  den ena framför medan den andra hoppar över (bockhopp).
+- Tryck på Kotten så säger hon frågan igen. Den enda ljudknappen (uppe till höger) stänger av och
+  sätter på ljudet.
+- Efter en stund i gissa-läget glöder rätt stock, en pil visar den och Kotten pekar — så det alltid går att
   lyckas, även för den som tittar bort en sekund.
 - Rösterna är inspelade i förväg (mp3) och spelas upp via `Audio`; det finns ingen talsyntes i koden.
 

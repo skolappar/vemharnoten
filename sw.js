@@ -1,5 +1,5 @@
 /* Offline-cache för Vem har nöten? — bumpa CACHE när något i listan ändras. */
-var CACHE = 'kotten-vemharnoten-v2';
+var CACHE = 'kotten-vemharnoten-v3';
 var ASSETS = [
   './',
   'index.html',
