@@ -11,7 +11,7 @@ Live: https://vemharnoten.shipholm.dev/
 
 - `index.html` — canvas, manifest, Lgr22-märke, vuxenruta
 - `app.js` — hela spelet (layout, stockar, ritning, ljud, testkrok `window.__vn`)
-- `kotten.js` — maskoten
+- `kotten-figur.js` + `kotten/` — Skolappars officiella Kotten (SVG från skolappar.org/kotten) ritad i canvas, humöret efter spelet
 - `sma-ljud.js` — tyst pet när ett tryck annars är stumt
 - `ljud/` — röst (13 repliker), `lines.js`, `rosten.js`
 - `larare.html` — målgrupp, lärandemål, Lgr22, spelguide
@@ -24,9 +24,9 @@ Live: https://vemharnoten.shipholm.dev/
   den ena framför medan den andra hoppar över (bockhopp).
 - Tryck på Kotten så säger hon frågan igen. Den enda ljudknappen (uppe till höger) stänger av och
   sätter på ljudet.
-- Efter en stund i gissa-läget glöder rätt stock, en pil visar den och Kotten pekar — så det alltid går att
+- Efter en stund i gissa-läget glöder rätt stock, en pil visar den och Kotten tittar på den — så det alltid går att
   lyckas, även för den som tittar bort en sekund.
-- Rösterna är inspelade i förväg (mp3) och spelas upp via `Audio`; det finns ingen talsyntes i koden.
+- Rösten är OmniVoice (CC BY-NC), inläst i förväg till mp3 och uppspelad via `Audio`; ingen talsyntes i webbläsaren, inte ens som reserv.
 
 ## Bra att veta
 

@@ -81,11 +81,18 @@
 
   /* ---------------- röst ---------------- */
   var texten = '', textTid = 9;
+  /* Bara det barnet just gjorde får avbryta en replik (iTryck); allt annat – nästa
+     fråga, en nivås början, beröm efter en paus – väntar i kö tills repliken är klar. */
+  var iTryck = false;
   function say(t) {
     texten = t; textTid = 0;
     if (window.__tyst) return false;   /* ljudet av: texten syns ändå */
-    if (window.__rost && window.__rost(t)) return true;
+    if (iTryck && window.__rost) return window.__rost(t);
+    if (window.__rostEfter) return window.__rostEfter(t);
     return false;
+  }
+  function somTryck(fn) {
+    return function (e) { iTryck = true; try { fn(e); } finally { iTryck = false; } };
   }
 
   /* ---------------- Skolappars kodsnutt (klassläget) ---------------- */
@@ -272,13 +279,13 @@
   }
 
   function fest() {
-    G.fas = 'fest'; G.festT = 0; G.stj = RUNDOR.length;
+    G.fas = 'fest'; G.festT = 0; G.stj = G.direkt || 0;
     /* resultatet: andelen omgångar där nöten hittades direkt, utan fel och utan glöd */
     sk('round_done', Math.round(100 * (G.direkt || 0) / RUNDOR.length));
     ljudFest();
-    texten = 'Fest! Du hittade alla!'; textTid = 0;
-    if (!window.__tyst && window.__rostFler) window.__rostFler(['Fest! Du hittade alla!', 'En gång till?']);
-    else say('Fest! Du hittade alla!');
+    say('Fest! Du hittade alla!');
+    say('En gång till?');
+    visaSlut();
     for (var i = 0; i < 26; i++) konfetti();
   }
 
@@ -478,7 +485,7 @@
 
     if (G.fas === 'ratt') {
       if (G.fasT > 2.1) {
-        G.stj = Math.min(RUNDOR.length, G.lvl + 1);
+        G.stj = G.direkt || 0;   /* en stjärna för varje omgång där nöten hittades direkt */
         nasta();
       }
       return;
@@ -588,11 +595,24 @@
     }
   }
 
+  /* Kottens humör (kotten/<humör>.svg) efter vad som händer i spelet */
+  function kottenHumor() {
+    switch (G.fas) {
+      case 'intro': return 'hej';
+      case 'visa': case 'byt': return 'granskar';
+      case 'ratt': return 'godkand';
+      case 'fel': return 'forsok';
+      case 'fest': return 'jublar';
+      case 'gissa': return G.kottenPek > 0 ? 'granskar' : 'vantar';   /* tittar på rätt stock */
+      default: return 'vantar';
+    }
+  }
+
   function ritaKotten() {
     var bob = Math.sin(G.tid * 1.7) * L.ks * 0.008;
     var glad = G.kottenGlad;
     var y = L.kgy + bob - (G.fas === 'fest' ? Math.abs(Math.sin(G.festT * 4.2)) * L.ks * 0.06 : 0);
-    /* the raised arm (kotten.js turns it by wave × 0.45 rad around its shoulder) */
+    /* where Kotten's paw would point; the sparkles of the hint start there */
     var vinka = Math.min(1, glad * 0.9 + 0.10);
     var mal = G.kottenPek > 0 && G.fas === 'gissa' ? rattStump() : null;
     if (mal) {
@@ -613,7 +633,7 @@
     ctx.save();
     ctx.translate(0, y);
     if (window.KOTTEN && KOTTEN.drawAtFeet) {
-      KOTTEN.drawAtFeet(ctx, L.kx, 0, L.ks, { wave: vinka });
+      KOTTEN.drawAtFeet(ctx, L.kx, 0, L.ks * 1.12, { humor: kottenHumor() });
     }
     ctx.restore();
   }
@@ -810,38 +830,6 @@
     for (var i = 0; i < n; i++) stjarna(x0 + i * gap, L.stjY, L.stjR, i < G.stj);
   }
 
-  function ritaHjul(r, text2) {
-    var cx = r.x + r.w / 2, cy = r.y + r.h / 2, rad = Math.min(r.w, r.h) * 0.42;
-    var p = 1 + 0.04 * Math.sin(G.tid * 6.0);
-    ctx.beginPath(); ctx.arc(cx, cy, rad * p * 1.18, 0, 6.29);
-    ctx.fillStyle = 'rgba(255,210,74,0.28)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, cy, rad * p, 0, 6.29);
-    ctx.fillStyle = K.vit; ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(150,120,80,0.35)'; ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - rad * 0.22, cy - rad * 0.38);
-    ctx.lineTo(cx + rad * 0.42, cy);
-    ctx.lineTo(cx - rad * 0.22, cy + rad * 0.38);
-    ctx.closePath();
-    ctx.fillStyle = K.tradK; ctx.fill();
-    if (text2) pill(text2, cx, r.y + r.h + Math.max(18, L.fs * 1.1), Math.max(14, L.fs * 0.86));
-  }
-
-  function ritaIntro() {
-    var fs = Math.max(22, Math.min(W * 0.072, H * 0.082, 52));
-    var ty = Math.max(H * 0.15, L.stjY + L.stjR + fs);
-    text('Vem har nöten?', W / 2, ty, fs, K.tradK);
-    textRader('Titta var nöten göms — håll koll när stockarna byter plats',
-              W / 2, ty + fs * 0.95, Math.max(14, Math.min(fs * 0.36, 22)), 'rgba(90,70,45,0.85)', W - 32);
-    ritaHjul(G.startRuta, 'Börja');
-  }
-
-  function ritaFest() {
-    var fs = Math.max(22, Math.min(W * 0.068, H * 0.078, 48));
-    text('Fest! Du hittade alla!', W / 2, Math.max(H * 0.15, L.stjY + L.stjR + fs), fs, K.tradK);
-    ritaHjul(G.igenRuta, 'En gång till?');
-  }
-
   /* what was just said: at the bottom in landscape, as Kotten's speech bubble in portrait */
   function ritaReplik(al) {
     var fs = Math.max(15, L.fs * 0.86);
@@ -894,10 +882,7 @@
       ctx.restore();
     }
 
-    ritaStjarnor();
-
-    if (G.fas === 'intro') ritaIntro();
-    else if (G.fas === 'fest') ritaFest();
+    if (G.fas !== 'intro' && G.fas !== 'fest') ritaStjarnor();
 
     if (textTid < 3.2 && texten && G.fas !== 'intro' && G.fas !== 'fest') {
       ritaReplik(textTid < 2.3 ? 1 : Math.max(0, (3.2 - textTid) / 0.9));
@@ -916,9 +901,8 @@
     ac();
     e.preventDefault();
     L.pek = p;
-    if (G.fas === 'intro') { borja(); return; }
+    if (G.fas === 'intro') return;   /* startskärmen (HTML) har knappen Spela */
     if (G.fas === 'fest') {
-      if (iRuta(p, G.igenRuta)) { omstart(); return; }
       for (var i = 0; i < 4; i++) gnistor(p.x, p.y, 4);
       return;
     }
@@ -945,7 +929,28 @@
     }
   }
 
-  c.addEventListener('pointerdown', ner, { passive: false });
+  c.addEventListener('pointerdown', somTryck(ner), { passive: false });
+
+  /* ---------------- startskärm och resultat (HTML över canvas) ---------------- */
+  var startEl = document.getElementById('start'), slutEl = document.getElementById('slut');
+  function visaStart() {
+    if (window.__rostStopp) window.__rostStopp();
+    G.fas = 'intro'; G.stumpar = []; G.partiklar = []; G.stj = 0;
+    if (slutEl) slutEl.hidden = true;
+    if (startEl) startEl.hidden = false;
+  }
+  function visaSlut() {
+    if (!slutEl) return;
+    var n = RUNDOR.length, d = G.direkt || 0, t = '';
+    for (var i = 0; i < n; i++) t += i < d ? '★' : '☆';
+    document.getElementById('slutStjarnor').textContent = t;
+    document.getElementById('slutRad').textContent = d + ' av ' + n + ' rätt på första försöket';
+    setTimeout(function () { if (G.fas === 'fest') slutEl.hidden = false; }, 900);
+  }
+  var knapp = function (id, fn) { var b = document.getElementById(id); if (b) b.addEventListener('click', somTryck(fn)); };
+  knapp('spela', function () { if (startEl) startEl.hidden = true; borja(); });
+  knapp('igen', function () { if (slutEl) slutEl.hidden = true; omstart(); });
+  knapp('tillbaka', visaStart);
   c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   /* ---------------- testkrok ---------------- */
@@ -1004,10 +1009,10 @@
     lay: function () {
       return { W: W, H: H, land: !!L.land, gy: L.gy, sw: L.sw, sh: L.sh, ks: L.ks, kx: L.kx,
                kgy: L.kgy, kotten: kottenMitt(), xL: L.xL, xR: L.xR, cell: L.cell, stjY: L.stjY,
-               stjR: L.stjR, nutR: L.nutR, start: G.startRuta, igen: G.igenRuta };
+               stjR: L.stjR, nutR: L.nutR };
     },
     auto: function () {
-      if (G.fas === 'intro') { borja(); return 'start'; }
+      if (G.fas === 'intro') { if (startEl) startEl.hidden = true; borja(); return 'start'; }
       if (G.fas === 'visa') { G.fasT = 2.2; uppdatera(0.001); return 'byt'; }
       if (G.fas === 'byt') { this.hoppa(4); return 'gissa'; }
       if (G.fas === 'gissa') { this.ratt(); return 'ratt'; }
@@ -1034,15 +1039,6 @@
     c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
     c.style.width = W + 'px'; c.style.height = H + 'px';
     layout();
-    var rw = Math.min(W * 0.20, H * 0.20, 120);
-    /* the start button and its label sit in the sky between the title and the stumps */
-    var fs = Math.max(22, Math.min(W * 0.072, H * 0.082, 52));
-    var textNed = Math.max(H * 0.15, L.stjY + L.stjR + fs) + fs * 0.95 + Math.max(14, Math.min(fs * 0.36, 22)) * 2;
-    var etikett = Math.max(18, L.fs * 1.1) + Math.max(14, L.fs * 0.86);
-    var stumpUpp = L.gy - L.sh - L.sw * 0.16 - etikett - 8;
-    rw = Math.max(56, Math.min(rw, stumpUpp - textNed - 8));
-    G.startRuta = { x: W / 2 - rw / 2, y: (textNed + stumpUpp) / 2 - rw / 2, w: rw, h: rw };
-    G.igenRuta = { x: W / 2 - rw / 2, y: H * 0.42, w: rw, h: rw };
     if (G.stumpar.length) stallIn();
   }
   /* the glade already has its three stumps before the game starts */

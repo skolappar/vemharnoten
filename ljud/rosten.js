@@ -1,4 +1,6 @@
-/* Röst från Shipholm: färdiga MP3-filer i /ljud, med webbläsarens röst som reserv.
+/* Röst från Shipholm: färdiga MP3-filer i /ljud (rösten OmniVoice). Ingen talsyntes i
+ * webbläsaren, inte ens som reserv: saknas en fil eller nekas uppspelningen syns texten
+ * på skärmen och appen är tyst.
  *
  * ljud/lines.js fyller window.__ROST = { "exakt mening": "filnamn" }.
  *
@@ -7,7 +9,8 @@
  *   window.__rostStopp()      -> stoppar pågående fil
  *   window.__rostFinns(text)  -> true om texten har en fil
  *   window.__rostUpplast      -> true när ljudet är upplåst av ett första tryck
- *   window.__rostFel(text)    -> anropas om webbläsaren nekade uppspelningen
+ *   window.__rostEfter(text)  -> som __rost, men väntar tills det som hörs är klart (en kö,
+ *                                inte ett avbrott). För repliker som inte svarar på ett tryck.
  *
  * Viktigt (iPad/iPhone): Safari startar bara ljud inifrån ett tryck. Därför
  *  - skapas varje ljud bara en gång och återanvänds (pool),
@@ -34,13 +37,33 @@
         a.setAttribute('playsinline', '');
         a.setAttribute('data-fil', id + '.mp3');
         a.load();
+        var klar = function () { if (inne === a) { inne = null; nastaIKo(); } };
+        a.addEventListener('ended', klar);
+        a.addEventListener('error', klar);
       } catch (e) { return null; }
       pool[id] = a;
     }
     return a;
   }
 
+  /* kön: högst två repliker väntar, och samma replik ställs inte i kö två gånger i rad */
+  var ko = [];
+  function upptagen() { return !!(inne && !inne.paused && !inne.ended); }
+  function nastaIKo() {
+    var t = ko.shift();
+    if (t) spelaRad(t, false);
+  }
+  window.__rostEfter = function (text) {
+    if (!text || !ROST[String(text).trim()]) return false;
+    text = String(text).trim();
+    if (!upptagen() && !ko.length) return spelaRad(text, false);
+    if (ko[ko.length - 1] !== text) { ko.push(text); if (ko.length > 2) ko.shift(); }
+    return true;
+  };
+
   function stopp() {
+    ko = [];
+    serie++;   /* ett play() som väntar på ett nytt försök (AbortError) ska inte starta efter stoppet */
     if (inne) {
       try { inne.pause(); } catch (e) {}
       try { inne.currentTime = 0; } catch (e) {}
@@ -65,15 +88,20 @@
       if (inne === a) inne = null;
       if (e && (e.name === 'NotAllowedError' || e.name === 'NotSupportedError')) misslyckad = text;
       log('nekad: ' + text.slice(0, 24));
-      if (window.__rostFel) window.__rostFel(text, e);
+      nastaIKo();
     });
   }
 
-  window.__rost = function (text, nu) {
+  /* __rost: det barnet just gjorde – avbryter det som hörs och tömmer kön */
+  window.__rost = function (text) {
+    if (!text || !ROST[String(text).trim()]) return false;
+    ko = [];
+    return spelaRad(String(text).trim(), true);
+  };
+  function spelaRad(text, nu) {
     if (!text) return false;
     var id = ROST[String(text).trim()];
     if (!id) return false;
-    if (nu) stopp();
     var a = element(id);
     if (!a) return false;
     /* En röst i taget – men pausa inte den fil vi just ska spela om:
@@ -86,35 +114,7 @@
     a.muted = false;
     spela(a, String(text), 1, ++serie);
     return true;
-  };
-
-  /* Flera meningar i rad (t.ex. två halvor av samma besked): spelas efter varandra.
-     Returnerar false om någon mening saknar fil, så appen är tyst i stället. */
-  window.__rostFler = function (texter) {
-    if (!texter || !texter.length) return false;
-    for (var i = 0; i < texter.length; i++) {
-      if (!ROST[String(texter[i]).trim()]) return false;
-    }
-    var kvar = texter.slice(1);
-    if (!window.__rost(texter[0])) return false;
-    var a = inne;
-    if (!a) return false;
-    var klar = false;
-    var nasta = function () {
-      if (klar) return;
-      klar = true;
-      a.removeEventListener('ended', nasta);
-      clearTimeout(vakt);
-      if (!kvar.length) return;
-      window.__rost(kvar.shift());
-      a = inne;
-      if (a) a.addEventListener('ended', nasta);
-    };
-    /* reserv om 'ended' aldrig kommer (t.ex. avbruten uppspelning) */
-    var vakt = setTimeout(nasta, 6000);
-    a.addEventListener('ended', nasta);
-    return true;
-  };
+  }
 
   /* Lås upp ljudet vid första trycket: spela varje röst tyst en kort stund.
      Efter det får sidan spela även från timers (t.ex. nästa mening i sagan).

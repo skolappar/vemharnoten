@@ -1,11 +1,19 @@
 /* Offline-cache för Vem har nöten? — bumpa CACHE när något i listan ändras. */
-var CACHE = 'kotten-vemharnoten-v3';
+var CACHE = 'kotten-vemharnoten-v4';
 var ASSETS = [
   './',
   'index.html',
   'larare.html',
   'app.js',
-  'kotten.js',
+  'kotten-figur.js',
+  'kotten/hej.svg',
+  'kotten/vantar.svg',
+  'kotten/granskar.svg',
+  'kotten/godkand.svg',
+  'kotten/jublar.svg',
+  'kotten/gillar.svg',
+  'kotten/forsok.svg',
+  'kotten/sover.svg',
   'sma-ljud.js',
   'manifest.webmanifest',
   'icon-180.png',
