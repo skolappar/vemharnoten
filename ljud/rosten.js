@@ -83,6 +83,7 @@
     inne = a;
     try { a.currentTime = 0; } catch (e) {}
     a.volume = 1;
+    a.muted = false;
     spela(a, String(text), 1, ++serie);
     return true;
   };
@@ -116,7 +117,9 @@
   };
 
   /* Lås upp ljudet vid första trycket: spela varje röst tyst en kort stund.
-     Efter det får sidan spela även från timers (t.ex. nästa mening i sagan). */
+     Efter det får sidan spela även från timers (t.ex. nästa mening i sagan).
+     Tyst = muted: iPad/iPhone bryr sig inte om volume, så volume 0 lät alla repliker
+     på en gång. Den replik appen just började säga (inne) lämnas i fred. */
   var last = false;
   function lasUpp() {
     if (last) return;
@@ -128,19 +131,19 @@
     for (var k in ROST) {
       if (!Object.prototype.hasOwnProperty.call(ROST, k)) continue;
       (function (a) {
-        if (!a) return;
-        a.volume = 0;
+        if (!a || a === inne) return;
+        a.muted = true;
         var p = a.play();
         if (p && p.then) {
           p.then(function () {
             setTimeout(function () {
-              if (inne === a) { a.volume = 1; return; }  /* rösten spelar nu – pausa inte */
+              if (inne === a) { a.muted = false; return; }  /* rösten spelar nu – pausa inte */
               try { a.pause(); a.currentTime = 0; } catch (e) {}
-              a.volume = 1;
+              a.muted = false;
             }, 120);
-          }).catch(function () { a.volume = 1; });
+          }).catch(function () { a.muted = false; });
         } else {
-          a.volume = 1;
+          a.muted = false;
         }
       })(element(ROST[k]));
     }

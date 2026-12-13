@@ -71,6 +71,7 @@
   }
 
   function spel(namn) {
+    if (window.__tyst) return;   /* appens ljudknapp: ljudet av */
     varaEgna = true;
     try {
       if (namn === 'plock') { ton(600, 0.06, 'triangle', 0.02, 0, 720); }

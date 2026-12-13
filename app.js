@@ -39,6 +39,7 @@
     return aktx;
   }
   function ton(f, dur, vol, typ, till) {
+    if (window.__tyst) return;
     var a = ac(); if (!a) return;
     var o = a.createOscillator(), g = a.createGain();
     o.type = typ || 'sine';
@@ -51,6 +52,7 @@
     o.start(); o.stop(a.currentTime + dur + 0.02);
   }
   function brus(dur, vol, frekvens) {
+    if (window.__tyst) return;
     var a = ac(); if (!a) return;
     var n = Math.max(1, Math.floor(a.sampleRate * dur));
     var buf = a.createBuffer(1, n, a.sampleRate);
@@ -81,8 +83,35 @@
   var texten = '', textTid = 9;
   function say(t) {
     texten = t; textTid = 0;
+    if (window.__tyst) return false;   /* ljudet av: texten syns ändå */
     if (window.__rost && window.__rost(t)) return true;
     return false;
+  }
+
+  /* ---------------- Skolappars kodsnutt (klassläget) ---------------- */
+  function sk(namn, varde) {
+    try { if (window.skolappar && window.skolappar.event) window.skolappar.event(namn, varde); } catch (e) {}
+  }
+
+  /* ---------------- ljud av och på ---------------- */
+  var ljudknapp = document.getElementById('ljudknapp');
+  window.__tyst = false;
+  function visaLjud() {
+    if (!ljudknapp) return;
+    ljudknapp.classList.toggle('av', !!window.__tyst);
+    ljudknapp.setAttribute('aria-pressed', window.__tyst ? 'true' : 'false');
+    ljudknapp.setAttribute('aria-label', window.__tyst ? 'Sätt på ljudet' : 'Stäng av ljudet');
+  }
+  if (ljudknapp) {
+    ljudknapp.addEventListener('click', function () {
+      window.__tyst = !window.__tyst;
+      if (window.__tyst) {
+        if (window.__rostStopp) window.__rostStopp();
+        sk('sound_off');
+      }
+      visaLjud();
+    });
+    visaLjud();
   }
 
   /* ---------------- rundor ---------------- */
@@ -124,7 +153,8 @@
     L.stjY = Math.max(28, H * 0.055);
     L.hogR = Math.max(22, Math.min(W, H) * 0.047);
     L.hogX = W - L.hogR - 14;
-    L.hogY = L.stjY + L.hogR * 1.15;
+    /* under ljudknappen (index.html: 44 px högt, 10 px från överkanten) */
+    L.hogY = Math.max(L.stjY + L.hogR * 1.15, 64 + L.hogR);
     if (!land) L.hogY = Math.max(L.hogY, 74);
     L.pekR = Math.max(46, L.sw * 0.42);
     L.pek = L.pek || { x: W / 2, y: H / 2 };
@@ -159,7 +189,8 @@
     return par;
   }
 
-  function nyRunda() {
+  /* forst: en replik som ska höras klart innan rundan börjar (t.ex. »Nu blir det svårare!«) */
+  function nyRunda(forst) {
     var R = RUNDOR[Math.min(RUNDOR.length - 1, G.lvl)];
     var byten = Math.max(1, R.byten - Math.min(2, G.forsok));
     G.n = R.n;
@@ -173,31 +204,44 @@
     G.fas = 'visa'; G.fasT = 0; G.ratt = false; G.felStump = null;
     G.hintT = 99; G.hjalpt = false;
     layout(); stallIn();
-    say(G.lvl === 0 && G.forsok === 0 ? 'Titta på nöten!' : 'Titta noga!');
+    var forsta = G.lvl === 0 && G.forsok === 0 ? 'Titta på nöten!' : 'Titta noga!';
+    if (forst) {
+      say(forst);
+      G.vantaRepl = forsta;   /* sägs när fasT når 0 */
+      G.fasT = -1.4;
+    } else {
+      G.vantaRepl = null;
+      say(forsta);
+    }
   }
 
   function borja() {
-    G.lvl = 0; G.stj = 0; G.forsok = 0; G.partiklar = [];
+    G.lvl = 0; G.stj = 0; G.forsok = 0; G.partiklar = []; G.direkt = 0;
+    sk('round_start'); sk('level', 1);
     nyRunda();
   }
 
   function omstart() {
-    G.lvl = 0; G.stj = 0; G.forsok = 0; G.partiklar = []; G.festT = 0;
-    say('En gång till?');
+    G.lvl = 0; G.stj = 0; G.forsok = 0; G.partiklar = []; G.festT = 0; G.direkt = 0;
+    sk('round_start'); sk('level', 1);
     nyRunda();
   }
 
   function nasta() {
     if (G.lvl + 1 >= RUNDOR.length) { fest(); return; }
     G.lvl++; G.forsok = 0;
-    say('Nu blir det svårare!');
-    nyRunda();
+    sk('level', G.lvl + 1);
+    nyRunda('Nu blir det svårare!');
   }
 
   function fest() {
     G.fas = 'fest'; G.festT = 0; G.stj = RUNDOR.length;
+    /* resultatet: andelen omgångar där nöten hittades direkt, utan fel och utan glöd */
+    sk('round_done', Math.round(100 * (G.direkt || 0) / RUNDOR.length));
     ljudFest();
-    say('Fest! Du hittade alla!');
+    texten = 'Fest! Du hittade alla!'; textTid = 0;
+    if (!window.__tyst && window.__rostFler) window.__rostFler(['Fest! Du hittade alla!', 'En gång till?']);
+    else say('Fest! Du hittade alla!');
     for (var i = 0; i < 26; i++) konfetti();
   }
 
@@ -234,6 +278,7 @@
   function gissa(st) {
     G.gissT = 0;
     if (st.nut) {
+      if (G.forsok === 0 && !G.hjalpt) G.direkt = (G.direkt || 0) + 1;
       G.ratt = true; G.fas = 'ratt'; G.fasT = 0;
       st.liftMal = 1;
       ljudRatt(); ljudStjarna(G.lvl);
@@ -242,6 +287,7 @@
       say('Rätt! Du hittade den!');
     } else {
       G.fas = 'fel'; G.fasT = 0; G.felStump = st;
+      sk('hint');
       st.liftMal = 1;
       st.skak = 1;
       ljudNastan();
@@ -277,6 +323,7 @@
     }
 
     if (G.fas === 'visa') {
+      if (G.vantaRepl && G.fasT >= 0) { say(G.vantaRepl); G.vantaRepl = null; }
       var r = rattStump();
       if (G.fasT > 0.30 && r && r.liftMal < 0.5) { r.liftMal = 1; ljudLyft(); }
       if (G.fasT > 1.65 && r && r.liftMal > 0.5) { r.liftMal = 0; ljudLagg(); }
@@ -292,7 +339,8 @@
       var dur = R.dur * (1 + 0.14 * Math.min(2, G.forsok));
       if (G.swapA === null) {
         if (G.bi >= G.byten.length) {
-          if (G.fasT > 0.35) { G.fas = 'gissa'; G.fasT = 0; G.gissT = 0; say('Var är nöten?'); }
+          /* vänta tills »Nu byter stockarna plats!« (1,6 s) har hörts klart */
+          if (G.fasT > 0.25 && textTid > 1.7) { G.fas = 'gissa'; G.fasT = 0; G.gissT = 0; say('Var är nöten?'); }
           return;
         }
         G.swapA = G.stumpar[G.byten[G.bi][0]];
@@ -316,10 +364,6 @@
         G.swapA = null; G.swapB = null;
         G.bi++;
         G.fasT = 0;
-        if (G.bi >= G.byten.length) {
-          G.fas = 'gissa'; G.fasT = 0; G.gissT = 0;
-          say('Var är nöten?');
-        }
       }
       return;
     }
@@ -333,14 +377,14 @@
       if (G.gissT > 13 && !G.hjalpt) {
         var rr = rattStump();
         G.hjalpt = true;
-        if (rr) { rr.glod = 1; G.kottenPek = 1; say('Titta här!'); }
+        if (rr) { rr.glod = 1; G.kottenPek = 1; say('Titta här!'); sk('hint'); }
       }
       for (i = 0; i < G.stumpar.length; i++) if (G.stumpar[i].glod > 0 && !G.hjalpt) G.stumpar[i].glod = Math.max(0, G.stumpar[i].glod - dt * 0.6);
       return;
     }
 
     if (G.fas === 'fel') {
-      if (G.fasT > 1.15 && G.felStump && G.felStump.liftMal > 0.5 && !G.felVisad) {
+      if (G.fasT > 1.3 && G.felStump && G.felStump.liftMal > 0.5 && !G.felVisad) {
         G.felVisad = true;
         var rn = rattStump();
         if (rn) { rn.liftMal = 1; ljudLyft(); }
@@ -699,7 +743,7 @@
       if (G.hintT > 2.5) { say('Titta först.'); G.hintT = 0; }
       return;
     }
-    if (G.fas === 'fel' && G.felStump && G.fasT < 1.0) {
+    if (G.fas === 'fel' && G.felStump && G.fasT < 1.2) {
       G.felStump.liftMal = 1;
     }
   }

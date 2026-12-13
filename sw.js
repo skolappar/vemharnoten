@@ -1,5 +1,5 @@
 /* Offline-cache för Vem har nöten? — bumpa CACHE när något i listan ändras. */
-var CACHE = 'kotten-vemharnoten-v1';
+var CACHE = 'kotten-vemharnoten-v2';
 var ASSETS = [
   './',
   'index.html',
@@ -38,6 +38,8 @@ self.addEventListener('activate', function (e) {
 });
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  /* bara appens egna filer – Skolappars kodsnutt och allt annat utifrån går direkt till nätet */
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function (svar) {
       return svar || fetch(e.request).then(function (r) {
